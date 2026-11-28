@@ -1,0 +1,80 @@
+from pathlib import Path
+
+from app.pdf_loader import extract_text_from_pdf
+from app.chunking import chunk_text
+from app.embedding_service import EmbeddingService
+from app.vector_store import FAISSVectorStore
+
+
+class DocumentSearch:
+    def __init__(self):
+        print("Initializing document search system...")
+
+        self.embedding_service = EmbeddingService()
+
+        self.vector_store = FAISSVectorStore(dimension=384)
+
+        print("Document search system ready!")
+
+    def ingest_pdf(self, pdf_path: str):
+        print(f"\nProcessing PDF: {pdf_path}")
+
+        # Step 1: Extract text from PDF
+        pages = extract_text_from_pdf(pdf_path)
+
+        if not pages:
+            raise ValueError("No readable text found in the PDF.")
+
+        print(f"Extracted {len(pages)} pages.")
+
+        # Step 2: Split extracted text into chunks
+        chunks = chunk_text(pages, chunk_size=500, overlap=100)
+
+        if not chunks:
+            raise ValueError("No text chunks were generated.")
+
+        print(f"Created {len(chunks)} chunks.")
+
+        # Step 3: Extract text from chunks
+        chunk_texts = [chunk["text"] for chunk in chunks]
+
+        # Step 4: Generate embeddings
+        embeddings = self.embedding_service.generate_embeddings(chunk_texts)
+
+        print("Embeddings generated.")
+
+        # Step 5: Store chunks and embeddings in FAISS
+        source_name = Path(pdf_path).name
+
+        documents = []
+
+        for chunk in chunks:
+            document = {
+                "chunk_id": chunk["chunk_id"],
+                "page": chunk["page"],
+                "text": chunk["text"],
+                "source": source_name,
+            }
+
+            documents.append(document)
+
+        self.vector_store.add_documents(documents, embeddings)
+
+        print("PDF successfully indexed!")
+
+        return {"filename": source_name, "pages": len(pages), "chunks": len(chunks)}
+
+    def search(self, query: str, top_k : int = 3):
+        if not query.strip():
+            raise ValueError("Search query cannot be empty.")
+
+        # Step 1: Convert user question into embedding
+        query_embedding = self.embedding_service.generate_embeddings([query])
+
+        # Step 2: Search FAISS
+        results = self.vector_store.search(query_embedding, top_k=top_k)
+
+        return results
+
+
+        

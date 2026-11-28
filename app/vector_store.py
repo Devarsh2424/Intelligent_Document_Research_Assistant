@@ -74,6 +74,7 @@ class FAISSVectorStore:
                     "score": float(score),
                     "chunk_id": document["chunk_id"],
                     "page": document["page"],
+                    "source": document.get("source", "Unknown"),
                     "text": document["text"],
                 }
             )
