@@ -82,6 +82,12 @@ class FAISSVectorStore:
             )
 
         return results
+    
+    def find_document_by_hash(self, document_hash: str):
+        for document in self.documents:
+            if document.get("document_hash") == document_hash:
+                return document.get("source", "Unknown")
+        return None 
 
     def save(self, directory : str = "vector store"):
         directory = Path(directory)

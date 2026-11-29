@@ -1,5 +1,5 @@
 from pathlib import Path
-
+import hashlib
 from app.pdf_loader import extract_text_from_pdf
 from app.chunking import chunk_text
 from app.embedding_service import EmbeddingService
@@ -21,6 +21,26 @@ class DocumentSearch:
 
     def ingest_pdf(self, pdf_path: str):
         print(f"\nProcessing PDF: {pdf_path}")
+
+        # calculating document fingerprint
+        with open(pdf_path, "rb") as file:
+            file_bytes = file.read()
+
+        document_hash = hashlib.sha256(file_bytes).hexdigest()
+
+        # Checking whether document already exists
+        existing_document = self.vector_store.find_document_by_hash(
+            document_hash
+        )
+
+        if existing_document:
+            print(f"Duplicate document detected: {existing_document}")
+
+            return {
+                "filename": Path(pdf_path).name,
+                "duplicate": True,
+                "message": "This document has already been indexed.",
+            }
 
         # Step 1: Extract text from PDF
         pages = extract_text_from_pdf(pdf_path)
@@ -57,6 +77,7 @@ class DocumentSearch:
                 "page": chunk["page"],
                 "text": chunk["text"],
                 "source": source_name,
+                "document_hash": document_hash
             }
 
             documents.append(document)
