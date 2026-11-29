@@ -1,3 +1,5 @@
+import json 
+from  pathlib import Path
 import faiss
 import numpy as np
 
@@ -80,3 +82,47 @@ class FAISSVectorStore:
             )
 
         return results
+
+    def save(self, directory : str = "vector store"):
+        directory = Path(directory)
+        directory.mkdir(parents=True, exist_ok=True)
+
+        index_path = directory / "faiss.index"
+        metadata_path = directory / "metadata.json"
+
+        faiss.write_index(self.index, str(index_path))
+
+        with open(metadata_path, "w", encoding="utf-8") as file:
+            json.dump(self.documents, file, indent=4, ensure_ascii=False)
+
+        print(f"Vector database saved to: {directory}")
+
+    def load(self, directory: str = "vector_store"):
+        directory = Path(directory)
+        index_path = directory / "faiss.index"
+        metadata_path = directory / "metadata.json"
+
+        if not index_path.exists() or not metadata_path.exists():
+            print("No saved vector database found. " "Starting with an empty database.")
+            return False
+
+        loaded_index = faiss.read_index(str(index_path))
+
+        # Verify embedding dimension
+        if loaded_index.d != self.dimension:
+            raise ValueError(
+                "Saved vector database has " "an incompatible embedding dimension."
+            )
+
+        # Load metadata
+        with open(metadata_path,"r",encoding="utf-8") as file:
+            loaded_documents = json.load(file)
+
+        # Ensuring vectors and metadata match
+        if loaded_index.ntotal != len(loaded_documents):
+            raise ValueError("Vector count and metadata count do not match.")
+
+        self.index = loaded_index
+        self.documents = loaded_documents
+        print(f"Loaded {self.index.ntotal} vectors from persistent storage.")
+        return True
