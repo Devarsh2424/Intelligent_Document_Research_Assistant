@@ -14,6 +14,9 @@ class DocumentSearch:
 
         self.vector_store = FAISSVectorStore(dimension=384)
 
+        # Load previously saved vectors and metadata
+        self.vector_store.load(directory="vector_store")
+
         print("Document search system ready!")
 
     def ingest_pdf(self, pdf_path: str):
@@ -60,7 +63,10 @@ class DocumentSearch:
 
         self.vector_store.add_documents(documents, embeddings)
 
-        print("PDF successfully indexed!")
+        # Automatically save database
+        self.vector_store.save(directory="vector_store")
+
+        print("PDF successfully indexed and saved!")
 
         return {"filename": source_name, "pages": len(pages), "chunks": len(chunks)}
 
@@ -75,6 +81,3 @@ class DocumentSearch:
         results = self.vector_store.search(query_embedding, top_k=top_k)
 
         return results
-
-
-        
