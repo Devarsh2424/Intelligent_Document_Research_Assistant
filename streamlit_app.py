@@ -197,6 +197,68 @@ except requests.exceptions.Timeout:
 
     st.warning("Backend health check timed out.")
 
+st.sidebar.divider()
+
+st.sidebar.subheader("📂 Manage Documents")
+
+try:
+
+    documents_response = requests.get(f"{api_url}/documents", timeout=10)
+
+    if documents_response.status_code == 200:
+
+        documents_data = documents_response.json()
+
+        indexed_documents = documents_data.get("documents", [])
+
+        if not indexed_documents:
+
+            st.sidebar.info("No indexed documents found.")
+
+        else:
+
+            st.sidebar.caption(f"Total documents: {len(indexed_documents)}")
+
+            for document in indexed_documents:
+
+                filename = document["filename"]
+
+                document_hash = document["document_hash"]
+
+                with st.sidebar.expander(filename):
+
+                    st.write(f"Pages: {document['pages']}")
+
+                    st.write(f"Chunks: {document['chunks']}")
+
+                    if st.button(
+                        "🗑️ Delete Document",
+                        key=f"delete_{document_hash}",
+                    ):
+
+                        delete_response = requests.delete(
+                            f"{api_url}/documents/{document_hash}",
+                            timeout=30,
+                        )
+
+                        if delete_response.status_code == 200:
+
+                            st.sidebar.success(f"{filename} deleted successfully!")
+
+                            st.rerun()
+
+                        else:
+
+                            st.sidebar.error(delete_response.text)
+
+    else:
+
+        st.sidebar.warning("Could not retrieve documents.")
+
+except requests.exceptions.RequestException:
+
+    st.sidebar.warning("Backend is unavailable.")
+
 
 # --------------------------------------------------
 # CHAT HISTORY

@@ -102,3 +102,36 @@ class DocumentSearch:
         results = self.vector_store.search(query_embedding, top_k=top_k)
 
         return results
+
+    def get_documents(self):
+        return self.vector_store.get_documents()
+
+    def delete_document(self, document_hash : str):
+        # Finding the document before deleting
+        documents = self.vector_store.get_documents()
+
+        target_document = None
+
+        for document in documents:
+            if document["document_hash"] == document_hash:
+                target_document = document
+                break
+
+        if target_document is None:
+            return None
+
+        # Remove document from vector database
+        deleted = self.vector_store.delete_document(document_hash)
+
+        if not deleted:
+            return None
+
+        # Remove original PDF from uploads folder
+        upload_directory = Path("documents/uploads")
+
+        for pdf_path in upload_directory.glob("*.pdf"):
+            if pdf_path.name == target_document["filename"]:
+                pdf_path.unlink()
+                break
+            
+        return target_document

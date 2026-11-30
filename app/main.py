@@ -121,3 +121,41 @@ def ask_question(request : QuestionRequest):
         raise HTTPException(
             status_code=500, detail=f"Question processing failed: {str(e)}"
         )
+
+@app.get("/documents")
+def list_documents():
+    try:
+        rag = app.state.rag
+        documents = rag.search_system.get_documents()
+
+        return {
+            "documents": documents,
+            "total": len(documents)
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Failed to retrieve documents: {str(e)}"
+        )
+
+@app.delete("/documents/{document_hash}")
+def delete_document(document_hash : str):
+    try:
+        rag = app.state.rag
+        deleted_document = rag.search_system.delete_document(document_hash)
+
+        if deleted_document is None:
+            raise HTTPException(
+                    status_code=404,
+                    detail="Document not found."
+                )
+
+        return {
+            "message": "Document deleted successfully.",
+            "document": deleted_document
+            }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500, detail=f"Document deletion failed: {str(e)}"
+        )

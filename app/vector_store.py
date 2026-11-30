@@ -82,12 +82,69 @@ class FAISSVectorStore:
             )
 
         return results
-    
+
     def find_document_by_hash(self, document_hash: str):
         for document in self.documents:
             if document.get("document_hash") == document_hash:
                 return document.get("source", "Unknown")
         return None 
+
+    def get_documents(self):
+        documents = {}
+
+        for chunk in self.documents:
+            document_hash = chunk.get("document_hash", chunk.get("source", "Unknown"))
+
+            if document_hash not in documents:
+                documents[document_hash] = {
+                    "filename": chunk.get("source", "Unknown"),
+                    "document_hash": document_hash,
+                    "chunks": 0,
+                    "pages": set()
+                }
+            documents[document_hash]["chunks"] += 1
+            documents[document_hash]["pages"].add(chunk["page"])
+
+        result = []
+        for document in documents.values():
+            document["pages"] = len(document["pages"])
+            result.append(document)
+        return result
+
+    def delete_document(self, document_hash : str):
+        # Find vectors belonging to other documents
+        remaining_documents = []
+        remaining_embeddings = []
+
+        # Reconstruct all vectors currently stored
+        all_embeddings = self.index.reconstruct_n(0, self.index.ntotal)
+
+        for position, document in enumerate(self.documents):
+            if document.get("document_hash") == document_hash:
+                # Skip document being deleted
+                continue
+
+            remaining_documents.append(document)
+
+            remaining_embeddings.append(all_embeddings[position])
+
+        # Document was not found
+        if len(remaining_documents) == len(self.documents):
+            return False
+
+        # Rebuilding FAISS Index
+        self.index = faiss.IndexFlatIP(self.dimension)
+
+        self.documents = remaining_documents
+
+        if remaining_embeddings:
+            embeddings_array = np.asarray(remaining_embeddings, dtype=np.float32)
+            self.index.add(embeddings_array)
+
+        # Saving the updated database
+        self.save()
+        print(f"Document deleted: {document_hash}")
+        return True
 
     def save(self, directory : str = "vector store"):
         directory = Path(directory)
